@@ -1,0 +1,44 @@
+# A aplicação exporta para cá; só o Collector fala com o Jaeger.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  # Última barreira antes do backend (INC-06), em qualquer ambiente, nos atributos de texto de resource,
+  # span e evento e na mensagem de status: CPF pontuado em qualquer texto vira [CPF]; o campo que segue
+  # o rótulo "Salário:" (com ou sem acento) vira [SALARIO], qualquer que seja o formato do valor, até a
+  # quebra de linha, a sequência literal \n de um texto serializado em JSON ou as aspas. CPF sem pontuação e
+  # salário sem o rótulo não são reconhecidos. Se uma regra falhar, o lote é descartado, não exportado.
+  transform/redact:
+    error_mode: propagate
+    trace_statements:
+      - context: resource
+        statements:
+          - 'replace_all_patterns(resource.attributes, "value", "\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}", "[CPF]")'
+          - 'replace_all_patterns(resource.attributes, "value", "(?i)(sal[aá]rio\\s*:)(?:[^\\n\\x22\\\\]|\\\\[^n\\x22])*", "$${1} [SALARIO]")'
+      - context: span
+        statements:
+          - 'replace_all_patterns(span.attributes, "value", "\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}", "[CPF]")'
+          - 'replace_all_patterns(span.attributes, "value", "(?i)(sal[aá]rio\\s*:)(?:[^\\n\\x22\\\\]|\\\\[^n\\x22])*", "$${1} [SALARIO]")'
+          - 'replace_pattern(span.status.message, "\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}", "[CPF]")'
+          - 'replace_pattern(span.status.message, "(?i)(sal[aá]rio\\s*:)(?:[^\\n\\x22\\\\]|\\\\[^n\\x22])*", "$${1} [SALARIO]")'
+      - context: spanevent
+        statements:
+          - 'replace_all_patterns(spanevent.attributes, "value", "\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}", "[CPF]")'
+          - 'replace_all_patterns(spanevent.attributes, "value", "(?i)(sal[aá]rio\\s*:)(?:[^\\n\\x22\\\\]|\\\\[^n\\x22])*", "$${1} [SALARIO]")'
+  batch: {}
+
+exporters:
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [transform/redact, batch]
+      exporters: [otlp/jaeger]

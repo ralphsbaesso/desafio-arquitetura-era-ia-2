@@ -1,5 +1,10 @@
 # Changelog do assistente
 
+## 2026-11-28
+- Telemetria (INC-06): os traces passam pelo OpenTelemetry Collector (`otel-collector`), que redige CPF e salário antes de exportar ao Jaeger; a aplicação não exporta mais direto ao Jaeger.
+- Um span por etapa do `/ask`: `ask`, `cache.exact`, `embedding`, `cache.semantic`, `hr.lookup`, `retrieval.search` e `chat <modelo>`, este com os atributos GenAI de modelo e de tokens (inclusive `gen_ai.usage.cache_read.input_tokens`).
+- A captura de conteúdo é decidida pelo `APP_ENV`: em `production` (padrão) nenhuma pergunta, mensagem ou resposta vai para o trace; em `development` vão as mensagens enviadas ao modelo (`gen_ai.input.messages`), a pergunta e a resposta. Os atributos `app.prompt`, `app.employee_id`, `app.semantic_similarity` e `app.total_tokens` deixam de existir.
+
 ## 2026-08-12
 - O assistente passa a receber a data e a hora atuais no início das instruções do modelo. Pedido do produto: responder perguntas que dependem do dia, como prazos de solicitação de férias.
 
