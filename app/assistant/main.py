@@ -63,23 +63,28 @@ def ask(body: AskRequest,
         span.set_attribute("app.tenant_id", tenant_id)
         telemetry.capture(span, "app.question", question)
 
-        with telemetry.tracer.start_as_current_span("cache.exact") as step:
-            cached = cache.get_exact(question)
-            step.set_attribute("app.cache.hit", cached is not None)
-        if cached is not None:
-            return answered(span, cached, "exact_cache")
+        # Resposta pessoal depende de quem pergunta e do estado atual do hr-fake: não lê nem grava cache.
+        personal = hr.is_personal(question)
+
+        if not personal:
+            with telemetry.tracer.start_as_current_span("cache.exact") as step:
+                cached = cache.get_exact(tenant_id, question)
+                step.set_attribute("app.cache.hit", cached is not None)
+            if cached is not None:
+                return answered(span, cached, "exact_cache")
 
         embedding = llm.embed([question])[0]
-        with telemetry.tracer.start_as_current_span("cache.semantic") as step:
-            semantic = cache.get_semantic(embedding)
-            step.set_attribute("app.cache.hit", semantic is not None)
+        if not personal:
+            with telemetry.tracer.start_as_current_span("cache.semantic") as step:
+                semantic = cache.get_semantic(tenant_id, embedding)
+                step.set_attribute("app.cache.hit", semantic is not None)
+                if semantic is not None:
+                    step.set_attribute("app.cache.similarity", semantic[1])
             if semantic is not None:
-                step.set_attribute("app.cache.similarity", semantic[1])
-        if semantic is not None:
-            return answered(span, semantic[0], "semantic_cache")
+                return answered(span, semantic[0], "semantic_cache")
 
         employee = None
-        if x_employee_id and hr.is_personal(question):
+        if personal and x_employee_id:
             with telemetry.tracer.start_as_current_span("hr.lookup"):
                 employee = hr.get_employee(tenant_id, x_employee_id)
         with telemetry.tracer.start_as_current_span("retrieval.search") as step:
@@ -94,8 +99,9 @@ def ask(body: AskRequest,
                    if doc_id in titles]
         response = {"answer": answer, "sources": sources}
 
-        cache.put_exact(question, response)
-        cache.put_semantic(question, embedding, response)
+        if not personal:
+            cache.put_exact(tenant_id, question, response)
+            cache.put_semantic(tenant_id, question, embedding, response)
 
         return answered(span, response, "model")
 

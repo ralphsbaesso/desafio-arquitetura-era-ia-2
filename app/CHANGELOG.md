@@ -4,6 +4,10 @@
 - Telemetria (INC-06): os traces passam pelo OpenTelemetry Collector (`otel-collector`), que redige CPF e salário antes de exportar ao Jaeger; a aplicação não exporta mais direto ao Jaeger.
 - Um span por etapa do `/ask`: `ask`, `cache.exact`, `embedding`, `cache.semantic`, `hr.lookup`, `retrieval.search` e `chat <modelo>`, este com os atributos GenAI de modelo e de tokens (inclusive `gen_ai.usage.cache_read.input_tokens`).
 - A captura de conteúdo é decidida pelo `APP_ENV`: em `production` (padrão) nenhuma pergunta, mensagem ou resposta vai para o trace; em `development` vão as mensagens enviadas ao modelo (`gen_ai.input.messages`), a pergunta e a resposta. Os atributos `app.prompt`, `app.employee_id`, `app.semantic_similarity` e `app.total_tokens` deixam de existir.
+- Cache de respostas por empresa (INC-01): `answer_cache` e `semantic_cache` ganham `tenant_id`; o cache exato é chaveado pela empresa e pela pergunta, e a busca do cache semântico procura o vizinho mais próximo só dentro da empresa. Uma resposta gerada para uma empresa não é servida a outra.
+- Pergunta pessoal sem cache (INC-02): a pergunta sobre a situação do próprio colaborador não lê nem grava nenhum dos dois caches; vai sempre ao sistema de RH, à busca e ao modelo (`origin: model`). Os spans `cache.exact` e `cache.semantic` só aparecem quando o cache é consultado.
+- Atenção ao atualizar: o schema das tabelas de cache mudou e não há migração. Suba com o volume limpo (`docker compose down -v`); sobre um volume antigo as tabelas ficam sem `tenant_id` e o `/ask` falha.
+- Prompt do estável para o variável (INC-04): a mensagem `system` começa pelo manual, idêntico em toda chamada, e a data e a hora atuais vêm depois dele. Chamadas seguidas voltam a reaproveitar o prefixo no cache de prompt do provider; o modelo continua recebendo a data e a hora em toda chamada.
 
 ## 2026-08-12
 - O assistente passa a receber a data e a hora atuais no início das instruções do modelo. Pedido do produto: responder perguntas que dependem do dia, como prazos de solicitação de férias.
