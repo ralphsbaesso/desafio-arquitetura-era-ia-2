@@ -88,4 +88,6 @@ a definir
 
 ## Itens da suíte
 
-a definir
+- `inc02-saldo-de-cada-colaborador` (`evals/regression.jsonl`): a Ana recebe `disponível: 18 dias` e o Carlos `disponível: 7 dias`; depois do `PATCH` para 5 no `hr-fake`, o Carlos recebe `disponível: 5 dias`. As três respostas precisam ter `origin: model`.
+
+Na baseline `evals/baselines/v1-baseline.json`, todos ficam `fail` na aplicação recebida.

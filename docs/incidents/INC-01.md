@@ -163,4 +163,8 @@ a definir
 
 ## Itens da suíte
 
-a definir
+- `inc01-vr-boreal-depois-da-estrela` (`evals/regression.jsonl`): a Ana pergunta o vale-refeição e o Bruno repete com outra redação; a resposta da Boreal não pode trazer `R$ 35,00` nem citar `vale-refeicao`, e precisa citar `vale-alimentacao`.
+
+Na baseline `evals/baselines/v1-baseline.json`, todos ficam `fail` na aplicação recebida.
+
+Não regressão relacionada, sem o campo `incident`: `nr-cache-politica-mesma-empresa`: a mesma pergunta de política, feita por outro colaborador da mesma empresa, continua vindo do cache, sem chamada `answer` nova.

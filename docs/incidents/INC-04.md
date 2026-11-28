@@ -110,4 +110,6 @@ a definir
 
 ## Itens da suíte
 
-a definir
+- `inc04-prefixo-no-cache-do-provider` (`evals/regression.jsonl`): depois do reset do `provider-fake`, duas perguntas inéditas da Daniela vêm do modelo, geram exatamente duas chamadas `answer`, e a mais recente tem `cached_tokens >= 1024`.
+
+Na baseline `evals/baselines/v1-baseline.json`, todos ficam `fail` na aplicação recebida.

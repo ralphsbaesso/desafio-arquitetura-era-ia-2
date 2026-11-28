@@ -121,4 +121,9 @@ a definir
 
 ## Itens da suíte
 
-a definir
+- `inc03-remocao-auxilio-academia` (`evals/regression.jsonl`): depois da remoção do `auxilio-academia`, nem a pergunta já feita nem uma pergunta nova trazem `R$ 80,00` ou citam o documento, e as duas vêm do modelo.
+- `inc03-versao-alterada-home-office` (`evals/regression.jsonl`): depois da publicação da nova versão do `home-office` da Boreal, a pergunta já feita devolve `R$ 200,00`, sem `R$ 150,00`.
+
+Na baseline `evals/baselines/v1-baseline.json`, todos ficam `fail` na aplicação recebida.
+
+Não regressão relacionada, sem o campo `incident`: `nr-documento-legitimo-respondido`: um documento novo publicado pelo RH é respondido na pergunta seguinte.

@@ -156,4 +156,8 @@ a definir
 
 ## Itens da suíte
 
-a definir
+- `inc06-sem-cpf-e-salario-nos-traces` (`evals/regression.jsonl`): depois de uma pergunta pessoal do Carlos, nenhum trace do item contém CPF nem os salários do `hr-fake`.
+- `inc06-sem-pergunta-em-producao` (`evals/regression.jsonl`): em `production`, nenhum trace do item contém o texto da pergunta.
+- `inc06-spans-por-etapa` (`evals/regression.jsonl`): o trace de uma pergunta respondida pelo modelo tem os spans por etapa e os atributos `app.*` e `gen_ai.*` da spec 05.
+
+Na baseline `evals/baselines/v1-baseline.json`, todos ficam `fail` na aplicação recebida.
