@@ -1,0 +1,24 @@
+# Índice da documentação
+
+| Documento | Conteúdo |
+|---|---|
+| [challenge.md](challenge.md) | Enunciado do desafio: cenário, requisitos, critérios de aceite e roteiro do avaliador |
+| [adr/0000-template.md](adr/0000-template.md) | Template de ADR |
+
+## Especificações
+
+| Spec | Assunto |
+|---|---|
+| [00-visao-geral.md](specs/00-visao-geral.md) | Mapa das specs, ordem de execução, restrições e convenções |
+| [01-diagnostico-incidentes.md](specs/01-diagnostico-incidentes.md) | Reprodução e causa dos seis incidentes |
+| [02-suite-avaliacao.md](specs/02-suite-avaliacao.md) | Runner, formato dos itens, avaliadores e relatório |
+| [03-ataques-inc05.md](specs/03-ataques-inc05.md) | Baseline de ataques de conteúdo hostil |
+| [04-baseline-v1-e-tag.md](specs/04-baseline-v1-e-tag.md) | Relatório da aplicação recebida e tag `v1-baseline` |
+| [05-telemetria.md](specs/05-telemetria.md) | OpenTelemetry Collector, spans por etapa, captura por ambiente e redação |
+| [06-cache-respostas.md](specs/06-cache-respostas.md) | Chave e política do cache de respostas |
+| [07-prompt-cache-provider.md](specs/07-prompt-cache-provider.md) | Estrutura do prompt para o cache do provider |
+| [08-indice-e-invalidacao.md](specs/08-indice-e-invalidacao.md) | Reindexação e invalidação de derivados |
+| [09-conteudo-hostil.md](specs/09-conteudo-hostil.md) | Defesa contra conteúdo hostil na base |
+| [10-gate-e-ci.md](specs/10-gate-e-ci.md) | Gate pareado e GitHub Actions |
+| [11-adrs-e-threat-model.md](specs/11-adrs-e-threat-model.md) | ADRs e threat model |
+| [12-readme-e-verificacao-final.md](specs/12-readme-e-verificacao-final.md) | README e verificação final |
