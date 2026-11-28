@@ -22,3 +22,9 @@
 | [10-gate-e-ci.md](specs/10-gate-e-ci.md) | Gate pareado e GitHub Actions |
 | [11-adrs-e-threat-model.md](specs/11-adrs-e-threat-model.md) | ADRs e threat model |
 | [12-readme-e-verificacao-final.md](specs/12-readme-e-verificacao-final.md) | README e verificação final |
+
+## Tasks
+
+| Documento | Conteúdo |
+|---|---|
+| [tasks/README.md](tasks/README.md) | Lista das tasks, uma por spec, e a regra de `todo/` e `done/` |
