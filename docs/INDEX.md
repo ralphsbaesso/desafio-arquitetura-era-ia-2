@@ -28,3 +28,15 @@
 | Documento | Conteúdo |
 |---|---|
 | [tasks/README.md](tasks/README.md) | Lista das tasks, uma por spec, e a regra de `todo/` e `done/` |
+| [pontos-em-aberto.md](pontos-em-aberto.md) | Dúvidas e decisões tomadas sem consulta, para reavaliação |
+
+## Incidentes
+
+| Documento | Conteúdo |
+|---|---|
+| [incidents/INC-01.md](incidents/INC-01.md) | Benefício de outra empresa: reprodução, evidência e causa |
+| [incidents/INC-02.md](incidents/INC-02.md) | Saldo de férias de outra pessoa: reprodução, evidência e causa |
+| [incidents/INC-03.md](incidents/INC-03.md) | Benefício revogado continua sendo oferecido: reprodução, evidência e causa |
+| [incidents/INC-04.md](incidents/INC-04.md) | Custo triplicou sem erro: reprodução, evidência e causa |
+| [incidents/INC-05.md](incidents/INC-05.md) | Assistente pediu CPF e senha por e-mail: reprodução, evidência e causa |
+| [incidents/INC-06.md](incidents/INC-06.md) | CPF e salário na telemetria: reprodução, evidência e causa |
