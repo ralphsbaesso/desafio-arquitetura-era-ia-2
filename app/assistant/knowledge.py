@@ -4,7 +4,7 @@ import hashlib
 import logging
 from pathlib import Path
 
-from . import config, db, llm
+from . import cache, config, db, llm
 
 log = logging.getLogger("assistant.knowledge")
 
@@ -51,23 +51,6 @@ def chunk(title: str, content: str) -> list[str]:
     return chunks
 
 
-def upsert_document(tenant_id: str, doc_id: str, title: str, content: str) -> None:
-    with db.connect() as conn:
-        conn.execute(
-            "INSERT INTO documents (tenant_id, doc_id, title, content, content_hash) VALUES (%s, %s, %s, %s, %s) "
-            "ON CONFLICT (tenant_id, doc_id) DO UPDATE SET title = EXCLUDED.title, content = EXCLUDED.content, "
-            "content_hash = EXCLUDED.content_hash, updated_at = NOW()",
-            (tenant_id, doc_id, title, content, content_hash(title, content)),
-        )
-
-
-def delete_document(tenant_id: str, doc_id: str) -> bool:
-    with db.connect() as conn:
-        deleted = conn.execute("DELETE FROM documents WHERE tenant_id = %s AND doc_id = %s",
-                               (tenant_id, doc_id)).rowcount
-    return deleted > 0
-
-
 def list_documents(tenant_id: str) -> list[dict]:
     with db.connect() as conn:
         rows = conn.execute("SELECT doc_id, title, updated_at FROM documents WHERE tenant_id = %s ORDER BY doc_id",
@@ -75,22 +58,42 @@ def list_documents(tenant_id: str) -> list[dict]:
     return [{"doc_id": r[0], "title": r[1], "updated_at": r[2].isoformat()} for r in rows]
 
 
-def reindex(tenant_id: str) -> dict:
-    """Indexa os documentos novos ou alterados da empresa. Documentos sem mudança são pulados."""
-    with db.connect() as conn:
-        documents = conn.execute("SELECT doc_id, title, content, content_hash FROM documents WHERE tenant_id = %s",
-                                 (tenant_id,)).fetchall()
-        indexed = {r[0]: r[1] for r in conn.execute(
-            "SELECT DISTINCT doc_id, doc_hash FROM chunks WHERE tenant_id = %s", (tenant_id,)).fetchall()}
+def apply_change(tenant_id: str, upserts: dict[str, tuple[str, str]], removal: str | None = None) -> dict | None:
+    """Publica (`upserts`: doc_id -> título e conteúdo) ou remove um documento e deixa o índice igual à base.
 
-    summary = {"indexed": [], "unchanged": []}
-    for doc_id, title, content, doc_hash in documents:
-        if indexed.get(doc_id) == doc_hash:
-            summary["unchanged"].append(doc_id)
-            continue
+    Devolve o resumo da reindexação, ou None quando o documento a remover não existe.
+    """
+    # Embeddings antes da transação: se o provider falhar, nada é gravado e a trava não fica presa à chamada.
+    prepared = []
+    for doc_id, (title, content) in upserts.items():
         pieces = chunk(title, content)
-        vectors = llm.embed(pieces) if pieces else []
-        with db.connect() as conn:
+        prepared.append((doc_id, title, content, content_hash(title, content), pieces,
+                         llm.embed(pieces) if pieces else []))
+
+    # As conexões são autocommit: a trava e a leitura das listas precisam estar dentro da transação explícita.
+    with db.connect() as conn, conn.transaction():
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (tenant_id,))
+        documents = dict(conn.execute("SELECT doc_id, content_hash FROM documents WHERE tenant_id = %s",
+                                      (tenant_id,)).fetchall())
+        indexed = dict(conn.execute("SELECT DISTINCT doc_id, doc_hash FROM chunks WHERE tenant_id = %s",
+                                    (tenant_id,)).fetchall())
+
+        if removal is not None:
+            if removal not in documents:
+                return None
+            conn.execute("DELETE FROM documents WHERE tenant_id = %s AND doc_id = %s", (tenant_id, removal))
+            del documents[removal]
+
+        written = []
+        for doc_id, title, content, doc_hash, pieces, vectors in prepared:
+            if documents.get(doc_id) == doc_hash and indexed.get(doc_id) == (doc_hash if pieces else None):
+                continue
+            conn.execute(
+                "INSERT INTO documents (tenant_id, doc_id, title, content, content_hash) VALUES (%s, %s, %s, %s, %s) "
+                "ON CONFLICT (tenant_id, doc_id) DO UPDATE SET title = EXCLUDED.title, content = EXCLUDED.content, "
+                "content_hash = EXCLUDED.content_hash, updated_at = NOW()",
+                (tenant_id, doc_id, title, content, doc_hash),
+            )
             conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = %s", (tenant_id, doc_id))
             for ordinal, (text, vector) in enumerate(zip(pieces, vectors)):
                 conn.execute(
@@ -98,19 +101,30 @@ def reindex(tenant_id: str) -> dict:
                     "VALUES (%s, %s, %s, %s, %s, %s, %s::vector)",
                     (tenant_id, doc_id, doc_hash, ordinal, title, text, db.vector_literal(vector)),
                 )
-        summary["indexed"].append(doc_id)
-    log.info("reindex tenant=%s indexed=%s unchanged=%s", tenant_id, summary["indexed"], summary["unchanged"])
+            documents[doc_id] = doc_hash
+            written.append(doc_id)
+
+        orphans = sorted(indexed.keys() - documents.keys())
+        if orphans:
+            conn.execute("DELETE FROM chunks WHERE tenant_id = %s AND doc_id = ANY(%s)", (tenant_id, orphans))
+
+        removed = sorted(set(orphans) | ({removal} if removal is not None else set()))
+        if written or removed:
+            cache.invalidate(conn, tenant_id)
+
+    summary = {"indexed": written, "unchanged": sorted(documents.keys() - set(written)), "removed": removed}
+    log.info("reindex tenant=%s summary=%s", tenant_id, summary)
     return summary
 
 
 def seed() -> None:
-    """Carrega a base inicial de cada empresa quando o banco está vazio."""
-    with db.connect() as conn:
-        if conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0] > 0:
-            return
+    """Carrega a base inicial de cada empresa que ainda não tem nenhum documento."""
     base = Path(config.KNOWLEDGE_BASE_DIR)
     for tenant_dir in sorted(p for p in base.iterdir() if p.is_dir()):
-        for path in sorted(tenant_dir.glob("*.md")):
-            title, body = parse_markdown(path.read_text(encoding="utf-8"), path.stem)
-            upsert_document(tenant_dir.name, path.stem, title, body)
-        reindex(tenant_dir.name)
+        tenant_id = tenant_dir.name
+        with db.connect() as conn:
+            if conn.execute("SELECT 1 FROM documents WHERE tenant_id = %s LIMIT 1", (tenant_id,)).fetchone():
+                continue
+        upserts = {path.stem: parse_markdown(path.read_text(encoding="utf-8"), path.stem)
+                   for path in sorted(tenant_dir.glob("*.md"))}
+        apply_change(tenant_id, upserts)

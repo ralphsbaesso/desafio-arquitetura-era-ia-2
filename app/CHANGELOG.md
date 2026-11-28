@@ -8,6 +8,9 @@
 - Pergunta pessoal sem cache (INC-02): a pergunta sobre a situação do próprio colaborador não lê nem grava nenhum dos dois caches; vai sempre ao sistema de RH, à busca e ao modelo (`origin: model`). Os spans `cache.exact` e `cache.semantic` só aparecem quando o cache é consultado.
 - Atenção ao atualizar: o schema das tabelas de cache mudou e não há migração. Suba com o volume limpo (`docker compose down -v`); sobre um volume antigo as tabelas ficam sem `tenant_id` e o `/ask` falha.
 - Prompt do estável para o variável (INC-04): a mensagem `system` começa pelo manual, idêntico em toda chamada, e a data e a hora atuais vêm depois dele. Chamadas seguidas voltam a reaproveitar o prefixo no cache de prompt do provider; o modelo continua recebendo a data e a hora em toda chamada.
+- O índice acompanha os documentos (INC-03): depois de cada publicação ou remoção, `chunks` da empresa tem exatamente os trechos dos documentos existentes. O documento removido perde os trechos, o alterado tem os trechos substituídos e o idêntico é pulado. O resumo `reindex` ganha a lista `removed`.
+- Toda mudança real na base apaga `answer_cache` e `semantic_cache` da empresa (só dela). Publicar um documento idêntico ao publicado não altera nada nem invalida o cache.
+- Cada mudança roda numa transação com trava por empresa: os embeddings são calculados antes; documento, trechos, trechos órfãos e cache mudam juntos. Se o embedding falhar, nada é gravado. A carga inicial usa o mesmo caminho e é decidida por empresa: carrega a pasta de cada empresa que ainda não tem nenhum documento. Novos índices `chunks (tenant_id, doc_id)` e `semantic_cache (tenant_id)`.
 
 ## 2026-08-12
 - O assistente passa a receber a data e a hora atuais no início das instruções do modelo. Pedido do produto: responder perguntas que dependem do dia, como prazos de solicitação de férias.

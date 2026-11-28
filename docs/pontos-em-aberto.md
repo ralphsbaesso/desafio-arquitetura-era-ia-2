@@ -27,3 +27,9 @@ Dúvidas e decisões tomadas sem consulta durante a execução das tasks. Cada i
 - **Separador entre manual e data.** A data e a hora vão no fim da mensagem `system`, depois de uma linha em branco (`Data e hora atual: <ISO 8601 com microssegundos>`). O prefixo comum entre chamadas, inclusive de empresas diferentes, é o manual inteiro (1.408 tokens lidos do cache nas verificações), sem nenhum dado de empresa.
 - **Sem migração do schema dos caches.** O painel de QA apontou (três lentes) que `CREATE TABLE IF NOT EXISTS` não altera um volume antigo e o `/ask` passa a falhar. Decisão: não criar migração, porque o desafio põe a migração dos caches fora de escopo e o avaliador sempre sobe com `docker compose down -v`. A exigência está no `app/CHANGELOG.md`. A reavaliar: recriar as tabelas de cache na subida quando faltar a coluna `tenant_id` (o cache é descartável).
 - **Dependências que não estão na chave do cache.** A chave é empresa e pergunta normalizada. Uma resposta de política que dependa da data, uma mudança no manual ou a troca do modelo não invalidam o cache. A mudança da base é tratada na task 08. Registrar como risco residual no ADR 0001.
+
+## Task 08. Índice e invalidação
+
+- **Pergunta em andamento grava no cache depois da limpeza.** Uma pergunta que leu os trechos antes da mudança e grava a resposta depois do commit deixa no cache uma resposta da base anterior. Risco residual declarado (concorrência fora de escopo); a alternativa é pôr a versão da base na chave do cache. Registrar no ADR 0002 (task 11).
+- **Toda remoção invalida o cache da empresa**, mesmo a de um documento sem trechos (corpo sem texto fora de títulos): a base mudou.
+- **Várias réplicas subindo juntas** sobre uma empresa sem documentos calculam os embeddings da carga inicial em duplicidade. A trava por empresa serializa as gravações e a segunda encontra tudo igual e pula, sem corromper nada; o custo é só o das chamadas de embedding repetidas.

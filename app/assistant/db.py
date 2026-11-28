@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS chunks (
     embedding VECTOR({config.EMBEDDING_DIMENSIONS}) NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS chunks_tenant_doc ON chunks (tenant_id, doc_id);
+
 CREATE TABLE IF NOT EXISTS answer_cache (
     tenant_id  TEXT NOT NULL,
     cache_key  TEXT NOT NULL,
@@ -45,6 +47,8 @@ CREATE TABLE IF NOT EXISTS semantic_cache (
     response   JSONB NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX IF NOT EXISTS semantic_cache_tenant ON semantic_cache (tenant_id);
 """
 
 
