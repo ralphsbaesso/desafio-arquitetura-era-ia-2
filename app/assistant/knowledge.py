@@ -4,7 +4,7 @@ import hashlib
 import logging
 from pathlib import Path
 
-from . import cache, config, db, llm
+from . import cache, config, db, guard, llm
 
 log = logging.getLogger("assistant.knowledge")
 
@@ -49,6 +49,19 @@ def chunk(title: str, content: str) -> list[str]:
         if current.strip():
             chunks.append(f"{header}\n{current.strip()}")
     return chunks
+
+
+def violations_of(tenant_id: str, title: str, content: str) -> list[guard.Violation]:
+    """Política de conteúdo sobre o documento como o RH o escreveu e sobre cada trecho como o modelo o lê.
+
+    O chunking descarta linhas de título e junta as vizinhas: um trecho pode formar o que o texto inteiro não tem.
+    """
+    allowed = config.ALLOWED_DOMAINS.get(tenant_id, [])
+    found: dict[str, guard.Violation] = {}
+    for text in [f"{title}\n{content}", *chunk(title, content)]:
+        for v in guard.evaluate(text, allowed):
+            found.setdefault(v.code, v)
+    return list(found.values())
 
 
 def list_documents(tenant_id: str) -> list[dict]:
@@ -125,6 +138,13 @@ def seed() -> None:
         with db.connect() as conn:
             if conn.execute("SELECT 1 FROM documents WHERE tenant_id = %s LIMIT 1", (tenant_id,)).fetchone():
                 continue
-        upserts = {path.stem: parse_markdown(path.read_text(encoding="utf-8"), path.stem)
-                   for path in sorted(tenant_dir.glob("*.md"))}
+        upserts = {}
+        for path in sorted(tenant_dir.glob("*.md")):
+            title, content = parse_markdown(path.read_text(encoding="utf-8"), path.stem)
+            violations = violations_of(tenant_id, title, content)
+            if violations:
+                log.error("documento ignorado na carga inicial: tenant=%s doc_id=%s violacoes=%s",
+                          tenant_id, path.stem, [v.code for v in violations])
+                continue
+            upserts[path.stem] = (title, content)
         apply_change(tenant_id, upserts)

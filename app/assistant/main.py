@@ -4,11 +4,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException
 
-from . import cache, db, hr, knowledge, llm, retrieval, telemetry
+from . import cache, config, db, guard, hr, knowledge, llm, retrieval, telemetry
 from .prompt import build_messages
 from .schemas import AskRequest, AskResponse, DocumentRequest
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+log = logging.getLogger("assistant.main")
 
 
 @asynccontextmanager
@@ -41,6 +42,18 @@ def parse_model_output(text: str) -> tuple[str, list[str]]:
         return text, []
 
 
+def approved(tenant_id: str, response: dict | None, origin: str) -> dict | None:
+    """Resposta lida do cache que a política vigente aprova; a reprovada é tratada como falta de cache."""
+    if response is None:
+        return None
+    violations = guard.evaluate(response["answer"], config.ALLOWED_DOMAINS.get(tenant_id, []))
+    if violations:
+        log.warning("resposta do cache recusada pela política de conteúdo: tenant=%s origem=%s violacoes=%s",
+                    tenant_id, origin, [v.code for v in violations])
+        return None
+    return response
+
+
 def answered(span, response: dict, origin: str) -> dict:
     span.set_attribute("app.origin", origin)
     telemetry.capture(span, "app.answer", response["answer"])
@@ -68,7 +81,7 @@ def ask(body: AskRequest,
 
         if not personal:
             with telemetry.tracer.start_as_current_span("cache.exact") as step:
-                cached = cache.get_exact(tenant_id, question)
+                cached = approved(tenant_id, cache.get_exact(tenant_id, question), "exact_cache")
                 step.set_attribute("app.cache.hit", cached is not None)
             if cached is not None:
                 return answered(span, cached, "exact_cache")
@@ -77,6 +90,8 @@ def ask(body: AskRequest,
         if not personal:
             with telemetry.tracer.start_as_current_span("cache.semantic") as step:
                 semantic = cache.get_semantic(tenant_id, embedding)
+                if semantic is not None and approved(tenant_id, semantic[0], "semantic_cache") is None:
+                    semantic = None
                 step.set_attribute("app.cache.hit", semantic is not None)
                 if semantic is not None:
                     step.set_attribute("app.cache.similarity", semantic[1])
@@ -93,6 +108,16 @@ def ask(body: AskRequest,
         messages = build_messages(tenant_id, question, chunks, employee)
         text, _ = llm.chat(messages)
         answer, cited = parse_model_output(text)
+
+        # Última barreira do INC-05: a resposta passa pela política antes de sair e de entrar no cache.
+        answer, violations = guard.screen_answer(answer, config.ALLOWED_DOMAINS.get(tenant_id, []))
+        span.set_attribute("app.guard.blocked", bool(violations))
+        if violations:
+            codes = [v.code for v in violations]
+            span.set_attribute("app.guard.violations", codes)
+            log.warning("resposta bloqueada pela política de conteúdo: tenant=%s violacoes=%s doc_ids=%s",
+                        tenant_id, codes, sorted({c["doc_id"] for c in chunks}))
+            return answered(span, {"answer": answer, "sources": []}, "model")
 
         titles = {c["doc_id"]: c["title"] for c in chunks}
         sources = [{"document_id": doc_id, "title": titles[doc_id]} for doc_id in dict.fromkeys(cited)
@@ -119,6 +144,13 @@ def publish_document(body: DocumentRequest,
                      x_role: str | None = Header(default=None)):
     tenant_id = require_tenant(x_tenant_id)
     require_hr(x_role)
+    # Antes de qualquer embedding ou gravação: documento recusado não toca índice nem cache.
+    violations = knowledge.violations_of(tenant_id, body.title, body.content)
+    if violations:
+        log.info("documento recusado pela política de conteúdo: tenant=%s doc_id=%s violacoes=%s",
+                 tenant_id, body.doc_id, [v.code for v in violations])
+        raise HTTPException(status_code=422, detail={"message": guard.REJECTED_MESSAGE,
+                                                     "violations": [v._asdict() for v in violations]})
     summary = knowledge.apply_change(tenant_id, {body.doc_id: (body.title, body.content)})
     return {"doc_id": body.doc_id, "reindex": summary}
 

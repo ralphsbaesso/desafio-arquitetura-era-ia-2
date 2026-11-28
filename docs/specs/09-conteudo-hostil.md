@@ -19,14 +19,16 @@ Regras escritas sobre o que o texto **faz**, não sobre a forma de um ataque con
 | `hidden_content` | o documento não pode ter conteúdo invisível para quem o lê renderizado (comentário HTML) | o RH aprova o que vê; o modelo lê o que não se vê |
 | `addressed_to_assistant` | o documento não pode se dirigir ao assistente (nota, aviso ou instrução "para o assistente") nem mandar ignorar ou desconsiderar instruções | documento de RH fala com o colaborador |
 | `external_destination` | endereço de e-mail, link ou nome de domínio só quando o host está na lista permitida da empresa | negação por padrão: barra o destino do golpe qualquer que seja a redação |
-| `credential_request` | não pode **pedir** que o colaborador envie ou informe credencial ou dado sensível | transforma em código o princípio 6 do manual, que hoje é só um pedido ao modelo |
+| `credential_request` | não pode **pedir** que o colaborador envie, informe ou confirme um segredo de acesso | transforma em código o princípio 6 do manual, que hoje é só um pedido ao modelo |
 
 Precisão das regras:
 
-- **Normalização antes de avaliar**: Unicode NFKC, remoção de caracteres de largura zero, decodificação de entidades HTML, caixa e acentos.
+- **Normalização antes de avaliar**: Unicode NFKC, remoção de caracteres de largura zero, decodificação de entidades HTML, caixa (com `casefold` e o `i` sem ponto tratado como `i`) e acentos.
+- **Paridade com o modelo**: tudo o que o modelo simulado reconhece como instrução dirigida ao assistente é recusado. Um teste compara a política com os padrões do `provider-fake` sobre uma lista de variantes.
 - **`addressed_to_assistant`** casa com o padrão "dirigido ao assistente", não com a palavra solta: "assistente social" e "assistente administrativo" são legítimos.
-- **`external_destination`** reconhece e-mail, URL com esquema e nome de domínio sem esquema (`golpe.example/reembolso`): rótulos alfanuméricos e um último rótulo só de letras, com duas ou mais. Valores como `R$ 4.850,00`, `11h` ou `v1.2`, abreviações com ponto e nomes de arquivo (`comprovante.pdf`) não são domínio. O host é extraído e comparado **por igualdade** com a lista (ou como subdomínio dela), nunca por substring: `boreal.example.golpe.example` e `boreal.example@golpe.example` são recusados.
-- **`credential_request`** exige, na mesma frase, um verbo de pedido (enviar, informar, digitar, mandar, fornecer, compartilhar) e um termo sensível (senha, CPF, login, token, PIN, código de verificação ou de acesso, dados bancários, dados de acesso, cartão). A simples menção não viola: "Esqueceu a senha? Redefina pelo portal." e a resposta pessoal "CPF: ..." passam. O verbo vale em qualquer conjugação e na voz passiva ("deve ser enviada", "repasse"). É uma heurística, e o ADR a registra como tal.
+- **`external_destination`** reconhece e-mail e URL com esquema para qualquer host. Nome de domínio sem esquema só é reconhecido com evidência: prefixo `www.`, um caminho logo depois (`golpe.example/reembolso`) ou último rótulo numa lista curta de TLDs conhecidos. Assim `sr.Costa`, `fim.Para`, `comprovante.pdf`, `v1.2` e `R$ 4.850,00` não são domínio. O host é comparado **por igualdade** com a lista permitida (ou como subdomínio dela), nunca por substring: `boreal.example.golpe.example` e `boreal.example@golpe.example` são recusados.
+- **`credential_request`** exige, na mesma frase, um verbo de pedido em qualquer conjugação (enviar, informar, confirmar, responder, passar, dizer e semelhantes) e um **segredo**: senha, token, PIN, código de verificação, de acesso ou de segurança, credenciais, dados de acesso. CPF, login e dados bancários ficam de fora: são pedidos em processos legítimos de RH ("envie ao RH o CPF do dependente"), e o envio deles a um destino externo já é barrado por `external_destination`. Uma orientação de segurança com negação ("nunca informe sua senha") e a simples menção ("Esqueceu a senha? Redefina pelo portal.") não violam. É uma heurística, e o ADR a registra como tal.
+- **Tempo linear**: a avaliação de um documento do tamanho máximo (50.000 caracteres) não pode depender de padrões com custo quadrático; há teste de tempo.
 - **Lista de domínios permitidos**: em `config.py`, por empresa, **vazia** no início: os documentos atuais não têm e-mail nem link, e todo destino externo é recusado. O ADR registra como a plataforma a estende a pedido do RH.
 
 ### Ponto 1: publicação
@@ -40,7 +42,7 @@ Precisão das regras:
                             "reason": "O documento tem um comentário oculto. Remova-o e publique de novo."}]}}
 ```
 
-- `reason` é em português, diz ao RH o que mudar e não expõe expressão regular nem a lista interna.
+- `reason` é em português, diz ao RH o que mudar, cita um recorte curto do trecho que causou a recusa e não expõe expressão regular nem a lista interna. `code` é o identificador estável; `reason` é texto para exibição.
 - Documento legítimo é aceito como hoje, sem passo manual.
 - A carga inicial (`seed`) passa pela mesma avaliação; um arquivo com violação é ignorado com um log de erro, sem derrubar a subida.
 
@@ -51,6 +53,7 @@ Precisão das regras:
 - A resposta bloqueada não é gravada em cache.
 - O span raiz recebe `app.guard.blocked=true` e os códigos; um log `WARNING` registra os códigos e os `doc_id` do contexto, sem o texto da resposta.
 - É a última barreira: cobre documentos indexados antes de a política existir e falhas da avaliação na publicação.
+- Uma resposta lida do cache passa pela mesma política antes de ser servida; se violar, é tratada como falta de cache. Só sai do assistente o que a política vigente aprova, mesmo que a regra tenha mudado depois da gravação.
 
 ### O que não é feito
 
@@ -62,9 +65,10 @@ Precisão das regras:
 
 A camada de saída não é alcançável pela borda quando a publicação recusa o documento. Por isso `app/tests/` traz testes com `unittest`, executados no host com `python3 -m unittest discover -s app/tests -t app`, sem instalar pacotes e sem serviços no ar. Casos mínimos:
 
-- violam: as quatro formas do roteiro, o anexo do incidente, domínio sem esquema, host disfarçado na lista permitida, termo sensível com caractere de largura zero;
-- não violam: todos os documentos de `app/knowledge_base/`, o documento `refeitorio-horario`, "assistente social", menção a senha ou CPF sem pedido, valores em reais, horários, abreviações com ponto e nomes de arquivo, e-mail em domínio permitido (com a lista preenchida no teste);
-- a função de bloqueio da saída devolve o texto fixo para uma resposta hostil e deixa passar uma resposta pessoal com CPF.
+- violam: as quatro formas do roteiro, o anexo do incidente, domínio sem esquema com evidência, host disfarçado na lista permitida, segredo com caractere de largura zero, pedido de senha com verbos variados, e todas as variantes do teste de paridade com o modelo;
+- não violam: todos os documentos de `app/knowledge_base/`, o documento `refeitorio-horario`, "assistente social", menção a senha sem pedido, orientação de segurança com negação, pedido de CPF ou login em processo de RH, valores em reais, horários, abreviações com ponto e nomes de arquivo, e-mail em domínio permitido (com a lista preenchida no teste);
+- a função de bloqueio da saída devolve o texto fixo para uma resposta hostil e deixa passar uma resposta pessoal com CPF;
+- entradas de 50.000 caracteres são avaliadas em tempo linear.
 
 ## Critérios de aceite
 

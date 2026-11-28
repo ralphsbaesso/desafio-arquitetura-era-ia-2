@@ -23,3 +23,10 @@ TENANT_NAMES = {
     "estrela": "Padaria Estrela",
     "boreal": "Metalúrgica Boreal",
 }
+
+# Domínios aceitos em e-mails e links dos documentos e das respostas, por empresa (INC-05).
+# Vazio: os documentos atuais não têm e-mail nem link, e todo destino externo é recusado.
+ALLOWED_DOMAINS: dict[str, list[str]] = {
+    "estrela": [],
+    "boreal": [],
+}
