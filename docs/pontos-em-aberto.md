@@ -45,3 +45,12 @@ Dúvidas e decisões tomadas sem consulta durante a execução das tasks. Cada i
 - **A camada de saída só pega o que a resposta mostra.** Uma resposta que repete orientação hostil sem endereço, sem segredo e sem se dirigir ao assistente passa.
 - **Documentos gravados antes da política não são reavaliados.** A carga inicial só roda em empresa sem documentos, e nada percorre a base existente. Os trechos antigos são cobertos só pela camada de saída; uma reavaliação na subida fica como evolução.
 - **Custo de cache reprovado.** Uma resposta de cache reprovada pela política continua gravada; se o modelo também não consegue responder (resposta bloqueada não é gravada), cada pergunta parecida repete a chamada ao modelo.
+
+## Task 10. Gate e CI
+
+- **Golden conferido como prefixo.** O CI exige que `evals/golden.jsonl` comece byte a byte com o conteúdo da tag: além de proibir alterar ou remover linha, proíbe reordenar (a ordem do golden importa) e inserir item novo no meio. Itens novos entram no fim.
+- **Item da baseline com `error` que agora falha e não é incidente** cai na regra do aviso ("falhava na baseline"). A baseline v1 não tem `error`, então o caso é teórico.
+- **Python do CI.** O workflow usa o `python3` do `ubuntu-24.04` (3.12) em vez de `actions/setup-python`: atende ao mínimo de 3.10 sem mais uma action. Trocar o runner para outra imagem exige rever isso.
+- **Sem validação automática do YAML localmente.** Sem `pyyaml` nem `actionlint` na máquina, o workflow foi conferido à mão e cada comando dos passos foi rodado localmente; a primeira execução no GitHub é a validação definitiva.
+- **Links das execuções no README.** Ficam para a task 12, depois do push e do PR de reversão do INC-01 feitos pelo orquestrador.
+- **Risco residual, para decisão do dono do repositório (não implementado).** O gate, o workflow, o runner e os itens da suíte são versionados junto com o código: um PR pode alterá-los, ou afrouxar o critério de um item sem mudar o status dele, e o próprio gate desse PR aprova. A conferência da baseline e do golden contra a tag não cobre `regression.jsonl`, `attacks.jsonl`, `run.py`, `gate.py` nem o workflow. A mitigação é configuração do repositório, fora do código: proteção da `main` com o check `gate` obrigatório, CODEOWNERS em `.github/` e `evals/` com revisão obrigatória, e uma regra que impeça mover ou apagar a tag `v1-baseline` (hoje uma tag leve, que pode ser movida com `git push --force`).

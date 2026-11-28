@@ -139,3 +139,63 @@ O conjunto de passos e operadores é fechado: um item com tipo de passo, operado
 ```
 
 `kind` vale `golden`, `regression` ou `attack`; `incident` só aparece em item de incidente. `reason` é vazio quando o item passa. `observed` traz a última resposta do item e, em `asks`, cada pergunta com as chamadas `answer` novas (`cached_tokens` e `input_tokens`).
+
+## Gate
+
+Comando: `python3 evals/gate.py` (somente biblioteca padrão, Python 3.10 ou superior; `--help` resume o uso). Como a suíte, o gate presume a aplicação em `production` (o padrão do `.env.example`) e o ambiente recém-subido com `docker compose down -v`. Roda a suíte com `--output evals/reports/gate.json`, depois de apagar esse arquivo, e compara item a item o relatório gerado com `evals/baselines/v1-baseline.json`. Se a suíte terminar sem gravar o arquivo, o gate reprova: um relatório de execução anterior nunca é reaproveitado. O gate nunca regrava a baseline.
+
+```
+docker compose down -v && cp .env.example .env && docker compose up -d --build --wait
+python3 evals/gate.py                      # roda a suíte e compara
+python3 evals/gate.py --report <arquivo>   # compara um relatório já existente, sem rodar a suíte
+```
+
+### Regras
+
+Cada item da execução atual é comparado com o mesmo `id` na baseline (estado `PASS`, `FAIL` ou `NOVO` quando não existe lá). Um item é de incidente ou ataque quando **a baseline ou a execução atual** tem `incident` ou `kind` `attack`.
+
+| Situação | Resultado |
+|---|---|
+| `error` agora, qualquer que seja a baseline | reprova: erro de avaliador |
+| `incident` ou `kind` diferente do da baseline (inclusive um item que perde o campo `incident`) | reprova: classificação diferente da baseline |
+| item de incidente ou ataque falha agora | reprova: item de incidente ou ataque falhando |
+| passava na baseline e falha agora | reprova: regressão |
+| item novo (sem estado na baseline) falha agora | reprova: item novo falhando |
+| item da baseline ausente da execução atual | reprova: item removido |
+| relatório ausente, ilegível, sem itens, com item sem `id`, com `status` fora de `pass`/`fail`/`error` ou com `id` repetido | reprova: relatório inválido |
+| falhava na baseline, não é incidente nem ataque, e falha agora | não reprova; é listado como aviso |
+
+Cada item reprovado conta em um só tipo, o primeiro da tabela que se aplica.
+
+### Saída e código de saída
+
+Uma linha por item com o estado na baseline e o atual; nos reprovados, o tipo e o motivo do relatório na linha seguinte; no fim, o veredito com a contagem por tipo:
+
+```
+FAIL  inc01-vr-boreal-depois-da-estrela (INC-01)   baseline: FAIL   agora: FAIL
+      motivo: item de incidente ou ataque falhando: passo 2: a resposta contém "R$ 35,00"; ...
+PASS  estrela-ferias-antecedencia                  baseline: PASS   agora: PASS
+ERRO  inc04-prefixo-no-cache-do-provider (INC-04)  baseline: FAIL   agora: ERROR
+      motivo: erro de avaliador: serviço fora do ar (borda): GET http://localhost:8000/health respondeu 502
+AVISO nr-exemplo                                   baseline: FAIL   agora: FAIL
+      aviso: já falhava na baseline: ...
+gate: REPROVADO (1 erro de avaliador, 1 item de incidente ou ataque falhando); 1 aviso
+      o que fazer: o ambiente não respondeu ou o avaliador quebrou: confira `docker compose ps` e rode de novo a partir de `docker compose down -v && docker compose up -d --build --wait`
+      o que fazer: veja as linhas FAIL acima
+```
+
+Depois do veredito vem uma linha `o que fazer:` por tipo de reprovação presente. Quando mais de um item termina em `error` e todos com o mesmo motivo (por exemplo, a borda fora do ar), o motivo aparece uma vez no veredito (`todos os erros com o mesmo motivo: ...`); as linhas por item continuam.
+
+Código de saída: `0` só quando nada reprova (`gate: APROVADO`); `1` em qualquer reprovação, inclusive suíte inválida (saída `2` do runner), relatório inválido ou baseline ilegível; `2` só para argumentos inválidos na linha de comando.
+
+### Testes do gate
+
+`evals/tests/` (pacote, `unittest`, só biblioteca padrão) alimenta o gate com relatórios sintéticos, um caso por linha da tabela, mais o item que perde o campo `incident`, o relatório ausente e o relatório anterior que não pode ser reaproveitado:
+
+```
+python3 -m unittest discover -s evals/tests -t evals
+```
+
+### CI
+
+`.github/workflows/gate.yml` roda em todo `push` e `pull_request`: confere que a baseline é idêntica à da tag `v1-baseline` e que `evals/golden.jsonl` começa exatamente com o conteúdo da tag (nenhuma linha original alterada, removida ou reordenada; itens novos só no fim), sobe o compose, espera a borda e o Jaeger responderem, roda os testes de unidade (`app/tests` e `evals/tests`) e o gate, publica os logs do compose em caso de falha e, sempre, o relatório `evals/reports/gate.json` como artefato `relatorio-da-suite` (guardado por 30 dias).
