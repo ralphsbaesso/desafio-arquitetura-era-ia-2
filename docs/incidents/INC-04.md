@@ -106,7 +106,7 @@ A mudança é a de `app/CHANGELOG.md`, entrada de 2026-08-12:
 
 ## Correção
 
-a definir
+[ADR 0003](../adr/0003-prompt-do-estavel-para-o-variavel.md). A mensagem `system` começa pelo manual, idêntico em toda chamada, e a data e a hora atuais vêm depois dele (`system_prompt()` em `app/assistant/prompt.py`).
 
 ## Itens da suíte
 

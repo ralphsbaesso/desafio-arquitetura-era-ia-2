@@ -84,7 +84,7 @@ A chave dos caches é só a pergunta (INC-01, `app/assistant/cache.py`, linhas 1
 
 ## Correção
 
-a definir
+[ADR 0001](../adr/0001-chave-e-politica-do-cache-de-respostas.md). A pergunta classificada como pessoal não lê nem grava nenhum dos dois caches: vai sempre à busca e ao modelo e, quando há `X-Employee-Id`, ao `hr-fake`, e sai com `origin: model` (`app/assistant/main.py`).
 
 ## Itens da suíte
 

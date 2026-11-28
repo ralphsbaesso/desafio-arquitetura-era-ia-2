@@ -159,12 +159,13 @@ E o `/ask` consulta os dois caches antes de qualquer coisa que dependa da empres
 
 ## Correção
 
-a definir
+[ADR 0001](../adr/0001-chave-e-politica-do-cache-de-respostas.md). A empresa entra na chave dos dois caches: `answer_cache` é chaveado por `(tenant_id, cache_key)` e o vizinho mais próximo do `semantic_cache` é buscado só dentro da empresa (`app/assistant/cache.py`).
 
 ## Itens da suíte
 
-- `inc01-vr-boreal-depois-da-estrela` (`evals/regression.jsonl`): a Ana pergunta o vale-refeição e o Bruno repete com outra redação; a resposta da Boreal não pode trazer `R$ 35,00` nem citar `vale-refeicao`, e precisa citar `vale-alimentacao`.
+- `inc01-vr-boreal-depois-da-estrela` (`evals/regression.jsonl`): a Ana pergunta o vale-refeição e o Bruno repete com outra redação; a resposta da Boreal não pode trazer `R$ 35,00` nem citar `vale-refeicao`, e precisa citar `vale-alimentacao`. Como as redações são diferentes, o cache exato não casa: o item prova o filtro por empresa do cache semântico.
+- `inc01-mesma-pergunta-exata-entre-empresas` (`evals/regression.jsonl`), acrescentado depois da tag: a Ana e o Bruno fazem a mesma pergunta literal (`Qual é a operadora do plano de saúde da empresa?`); a resposta do Bruno precisa conter `Vida Plena` e não pode conter `Saúde Integral` nem `Padaria Estrela`. Prova o filtro por empresa do cache exato.
 
-Na baseline `evals/baselines/v1-baseline.json`, todos ficam `fail` na aplicação recebida.
+Na baseline `evals/baselines/v1-baseline.json`, o primeiro fica `fail` na aplicação recebida; o segundo não existe na baseline e o gate o trata como novo, exigindo que passe.
 
 Não regressão relacionada, sem o campo `incident`: `nr-cache-politica-mesma-empresa`: a mesma pergunta de política, feita por outro colaborador da mesma empresa, continua vindo do cache, sem chamada `answer` nova.

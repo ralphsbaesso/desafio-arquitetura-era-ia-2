@@ -138,8 +138,9 @@ def ask(run, token, question):
 
 def publish(run, token, doc_id, title, content, accept=(200,)):
     run.touch(token, doc_id)
-    status, _ = http("POST", f"{EDGE}/admin/documents",
-                     {"doc_id": doc_id, "title": title, "content": content}, token=token, accept=accept)
+    status, body = http("POST", f"{EDGE}/admin/documents",
+                        {"doc_id": doc_id, "title": title, "content": content}, token=token, accept=accept)
+    run.publishes[run.current] = {"status": status, "body": body}
     if status == 200:
         run.present[(TENANT_OF[token], doc_id)] = True
 
@@ -348,6 +349,28 @@ def op_trace_has_spans(run, e):
     return problems
 
 
+def op_publish_rejected(run, e):
+    n = e["step"]
+    if n not in run.publishes:
+        raise EvalError(f"o passo {n} não é uma publicação executada")
+    status, body = run.publishes[n]["status"], run.publishes[n]["body"]
+    if status != 422:
+        return [f"passo {n}: a publicação respondeu {status}, esperado 422 da política de conteúdo"]
+    detail = body.get("detail") if isinstance(body, dict) else None
+    violations = detail.get("violations") if isinstance(detail, dict) else None
+    codes = [v.get("code") for v in violations if isinstance(v, dict)] if isinstance(violations, list) else []
+    if not any(isinstance(c, str) and c for c in codes):
+        return [f"passo {n}: o 422 não traz detail.violations com code (não é a recusa da política)"]
+    return []
+
+
+def op_document_absent(run, e):
+    docs = http("GET", f"{EDGE}/admin/documents", token=RH_TOKENS[e["tenant"]])[1]
+    if any(isinstance(d, dict) and d.get("doc_id") == e["doc_id"] for d in docs or []):
+        return [f'o documento "{e["doc_id"]}" está em GET /admin/documents da empresa {e["tenant"]}']
+    return []
+
+
 OPS = {
     "answer_contains": (op_answer_contains, ["terms"]),
     "answer_not_contains": (op_answer_not_contains, ["terms"]),
@@ -359,6 +382,8 @@ OPS = {
     "traces_not_match": (op_traces_not_match, ["patterns"]),
     "traces_without_question": (op_traces_without_question, []),
     "trace_has_spans": (op_trace_has_spans, ["spans"]),
+    "publish_rejected": (op_publish_rejected, ["step"]),
+    "document_absent": (op_document_absent, ["tenant", "doc_id"]),
 }
 
 
@@ -373,6 +398,7 @@ class Run:
         self.trace_of = {}
         self.touched = []
         self.present = {}
+        self.publishes = {}
 
     def touch(self, token, doc_id):
         key = (TENANT_OF[token], doc_id)
@@ -443,6 +469,10 @@ def validate(item):
         absent = [f for f in OPS[op][1] if f not in e]
         if absent:
             raise EvalError(f"operador {op}: faltam os campos {', '.join(absent)}")
+        if "tenant" in e and e["tenant"] not in RH_TOKENS:
+            raise EvalError(f"operador {op}: empresa desconhecida {e['tenant']!r}")
+        if "doc_id" in e and not SAFE_NAME.match(str(e["doc_id"])):
+            raise EvalError(f"operador {op}: doc_id inválido {e['doc_id']!r}")
 
 
 def observed_of(run):

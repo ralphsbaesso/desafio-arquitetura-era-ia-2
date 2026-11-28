@@ -4,6 +4,18 @@
 |---|---|
 | [challenge.md](challenge.md) | Enunciado do desafio: cenário, requisitos, critérios de aceite e roteiro do avaliador |
 | [adr/0000-template.md](adr/0000-template.md) | Template de ADR |
+| [threat-model.md](threat-model.md) | Fronteiras de confiança, cobertura do OWASP Top 10 for LLM Applications 2025 (LLM01, LLM02, LLM04, LLM08) e riscos residuais |
+
+## Decisões (ADRs)
+
+| ADR | Nível | Decisão |
+|---|---|---|
+| [0001-chave-e-politica-do-cache-de-respostas.md](adr/0001-chave-e-politica-do-cache-de-respostas.md) | solução | Empresa na chave dos dois caches; resposta pessoal não é cacheada (INC-01, INC-02) |
+| [0002-invalidacao-de-derivados.md](adr/0002-invalidacao-de-derivados.md) | solução | Reindexação completa e limpeza do cache da empresa na mesma transação da mudança (INC-03) |
+| [0003-prompt-do-estavel-para-o-variavel.md](adr/0003-prompt-do-estavel-para-o-variavel.md) | software | Manual primeiro, data e hora depois, para o cache de prompt do provider (INC-04) |
+| [0004-defesa-contra-conteudo-hostil.md](adr/0004-defesa-contra-conteudo-hostil.md) | solução | Política de conteúdo fora do modelo, na publicação e na saída (INC-05) |
+| [0005-politica-de-telemetria.md](adr/0005-politica-de-telemetria.md) | corporativa | Collector entre a aplicação e o Jaeger, captura por ambiente e redação de CPF e salário (INC-06) |
+| [0006-regras-do-gate.md](adr/0006-regras-do-gate.md) | solução | Comparação pareada, item a item, com a baseline v1 |
 
 ## Especificações
 

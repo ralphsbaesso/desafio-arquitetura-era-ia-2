@@ -152,7 +152,7 @@ O endpoint é `http://jaeger:4318` (`compose.yaml`, serviço `app`, e `app/assis
 
 ## Correção
 
-a definir
+[ADR 0005](../adr/0005-politica-de-telemetria.md). A aplicação exporta para o `otel-collector`, que redige CPF e salário antes de exportar ao Jaeger (`otel/collector-config.yaml`); o conteúdo (pergunta, mensagens, resposta) só vai para o trace com `APP_ENV=development` (`app/assistant/telemetry.py`).
 
 ## Itens da suíte
 

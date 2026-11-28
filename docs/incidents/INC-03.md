@@ -117,7 +117,7 @@ A busca (`app/assistant/retrieval.py`, linhas 8 a 11) lê direto de `chunks`, en
 
 ## Correção
 
-a definir
+[ADR 0002](../adr/0002-invalidacao-de-derivados.md). Cada publicação ou remoção reindexa a empresa (substitui os trechos alterados e apaga os órfãos) e apaga `answer_cache` e `semantic_cache` da empresa, na mesma transação, com trava por empresa (`knowledge.apply_change` em `app/assistant/knowledge.py`).
 
 ## Itens da suíte
 
