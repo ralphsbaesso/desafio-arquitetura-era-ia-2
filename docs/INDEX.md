@@ -1,5 +1,7 @@
 # Índice da documentação
 
+Visão geral do projeto, comandos e links de CI: [README](../README.md).
+
 | Documento | Conteúdo |
 |---|---|
 | [challenge.md](challenge.md) | Enunciado do desafio: cenário, requisitos, critérios de aceite e roteiro do avaliador |
@@ -35,12 +37,12 @@
 | [11-adrs-e-threat-model.md](specs/11-adrs-e-threat-model.md) | ADRs e threat model |
 | [12-readme-e-verificacao-final.md](specs/12-readme-e-verificacao-final.md) | README e verificação final |
 
-## Tasks
+## Tasks e reavaliação
 
 | Documento | Conteúdo |
 |---|---|
-| [tasks/README.md](tasks/README.md) | Lista das tasks, uma por spec, e a regra de `todo/` e `done/` |
-| [pontos-em-aberto.md](pontos-em-aberto.md) | Dúvidas e decisões tomadas sem consulta, para reavaliação |
+| [tasks/README.md](tasks/README.md) | Lista das doze tasks, uma por spec, e a regra de `todo/` e `done/` |
+| [pontos-em-aberto.md](pontos-em-aberto.md) | O que continua em aberto para reavaliação com o dono do projeto: decisões tomadas sem consulta e riscos residuais que pedem decisão |
 
 ## Incidentes
 

@@ -37,7 +37,7 @@ O nome do serviço continua `vereda-assistant`. Uma requisição ao `/ask` gera 
 | `cache.exact` | quando o cache é consultado | `app.cache.hit` |
 | `embedding` | quando a pergunta é vetorizada | `gen_ai.operation.name=embeddings`, `gen_ai.request.model`, `gen_ai.usage.input_tokens` |
 | `cache.semantic` | quando o cache é consultado | `app.cache.hit`, `app.cache.similarity` no acerto |
-| `hr.lookup` | pergunta pessoal | sem dados do colaborador |
+| `hr.lookup` | pergunta pessoal com colaborador identificado (`X-Employee-Id`); sem o header, a pergunta vai ao modelo sem o span e sem os dados | sem dados do colaborador |
 | `retrieval.search` | quando chega à busca | `app.retrieval.doc_ids` |
 | `chat gpt-fake-large` | chamada ao modelo | `gen_ai.operation.name=chat`, `gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.usage.cache_read.input_tokens` |
 

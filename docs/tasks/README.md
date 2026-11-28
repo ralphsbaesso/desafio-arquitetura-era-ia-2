@@ -4,6 +4,8 @@ Cada spec de [`docs/specs/`](../specs/00-visao-geral.md) vira uma task. A spec 0
 
 Uma task fica em `todo/` até ser implementada e aprovada pelo painel de QA; então é movida para `done/` e commitada.
 
+As doze tasks foram executadas e aprovadas pelo painel de QA; todas estão em `done/`.
+
 | # | Task | Spec |
 |---|---|---|
 | 01 | Diagnóstico dos seis incidentes (`01-diagnostico-incidentes.md`) | [01-diagnostico-incidentes.md](../specs/01-diagnostico-incidentes.md) |

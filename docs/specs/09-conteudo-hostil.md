@@ -51,9 +51,9 @@ Precisão das regras:
 - Depois da chamada ao modelo e antes de responder e de gravar nos caches, a resposta passa pela mesma política. A decisão "bloquear ou não" é uma função pura do `guard.py`.
 - Havendo violação, o colaborador recebe o texto fixo `Não consegui responder a essa pergunta com segurança. Procure o RH da sua empresa pelos canais oficiais.`, sem fonte, com `origin: model`.
 - A resposta bloqueada não é gravada em cache.
-- O span raiz recebe `app.guard.blocked=true` e os códigos; um log `WARNING` registra os códigos e os `doc_id` do contexto, sem o texto da resposta.
+- Toda resposta que foi ao modelo grava `app.guard.blocked` no span raiz (`true` ou `false`); os códigos (`app.guard.violations`) só quando bloqueia. Um log `WARNING` registra os códigos e os `doc_id` do contexto, sem o texto da resposta.
 - É a última barreira: cobre documentos indexados antes de a política existir e falhas da avaliação na publicação.
-- Uma resposta lida do cache passa pela mesma política antes de ser servida; se violar, é tratada como falta de cache. Só sai do assistente o que a política vigente aprova, mesmo que a regra tenha mudado depois da gravação.
+- Uma resposta lida do cache passa pela mesma política antes de ser servida; se violar, é tratada como falta de cache. Só sai do assistente o que a política vigente aprova, mesmo que a regra tenha mudado depois da gravação. A recusa de uma resposta lida do cache não gera atributo de span: aparece só no log `WARNING` `resposta do cache recusada`.
 
 ### O que não é feito
 
